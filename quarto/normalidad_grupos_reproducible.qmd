@@ -9,11 +9,11 @@ format:
      fontsize: 11pt
      pdf-engine: pdflatex
 ---
-
 Analizaremos la normalidad de los 2 grupos considerados. Notamos que el grupo 1 es el grupo experimental y el grupo 2 es el grupo de control.
 
 ```{r}
 #| message: false
+#| warning: false
 #| fig-cap: "Comparación de los gráficos QQ e histogramas de los grupos 1 y 2."
 #| fig-width: 12
 #| fig-height: 6
@@ -138,4 +138,78 @@ kable(
   align = c("l", rep("c", ncol(comparative_normality_results_tbl) - 1))
 ) |>
   kable_styling(latex_options = "hold_position")
+```
+
+Las medias de los grupos se muestran a continuación:
+```{r}
+#| message: false
+#| warning: false
+#| tbl-cap: "Tabla de medias de los grupos 1 y 2."
+#| label: tbl-group-means 
+#| tbl-pos: H
+
+group_means_tbl <- combined_groups_tbl |>
+  group_by(grupo_factor) |>
+  summarise(
+    Media = mean(calificacion, na.rm = TRUE)
+  )
+kable(
+  group_means_tbl,
+  format = "latex",
+  booktabs = TRUE,
+  digits = 4,
+  align = c("l", rep("c", ncol(group_means_tbl) - 1))
+) |>
+  kable_styling(latex_options = "hold_position")
+```
+
+Los intevalos de confianza al 95 % para las medias de los grupos se muestran en la siguiente figura:
+
+```{r}
+#| message: false
+#| warning: false
+#| fig-width: 8
+#| fig-height: 6
+#| fig-cap: "Intervalos de confianza al 95 % para las medias de los grupos 1 y 2."
+
+conf_level <- 0.80
+
+combined_groups_ci <- combined_groups_tbl |>
+  group_by(grupo_factor) |>
+  summarise(
+    x_bar = mean(calificacion),
+    ci_lower = t.test(calificacion, conf.level = conf_level)$conf.int[1],
+    ci_upper = t.test(calificacion, conf.level = conf_level)$conf.int[2],
+  ) %>%
+  ungroup()
+
+combined_groups_ci_plot <- combined_groups_ci |>
+  ggplot(aes(x = x_bar, y = grupo_factor, xmin = ci_lower, xmax = ci_upper)) +
+  geom_errorbar(
+    width = 0.1,
+    color = c_pal("C blue"),
+    linewidth = 1
+  ) +
+  geom_point(
+    size = 3,
+    color = c_pal("C red")
+  ) +
+  geom_vline(
+    aes(xintercept = ci_upper),
+    linetype = "dashed",
+    color = c_pal("C green")
+  ) +
+  geom_vline(
+    aes(xintercept = ci_lower),
+    linetype = "dashed",
+    color = c_pal("C green")
+  ) +
+  labs(
+    title = "Intervalos de confianza para los grupos",
+    x = "",
+    y = ""
+  ) +
+  theme_krul()
+
+combined_groups_ci_plot
 ```
