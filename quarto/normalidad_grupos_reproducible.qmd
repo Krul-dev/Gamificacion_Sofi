@@ -1,0 +1,141 @@
+---
+title: |
+  Normalidad de los grupos
+
+  versión reproducible
+lang: es
+format:
+   pdf:
+     fontsize: 11pt
+     pdf-engine: pdflatex
+---
+
+Analizaremos la normalidad de los 2 grupos considerados. Notamos que el grupo 1 es el grupo experimental y el grupo 2 es el grupo de control.
+
+```{r}
+#| message: false
+#| fig-cap: "Comparación de los gráficos QQ e histogramas de los grupos 1 y 2."
+#| fig-width: 12
+#| fig-height: 6
+
+library(tidyverse)
+library(krulRutils)
+library(here)
+library(readxl)
+library(patchwork)
+library(kableExtra)
+
+gpo1_tbl <- read_xlsx(here("data","gpo_1_normalidad.xlsx")) |>
+  rename(calificacion = `Calif gpo1`) |>
+  mutate(grupo = "gpo1")
+
+gpo2_tbl <- read_xlsx(here("data","gpo_2_normalidad.xlsx")) |>
+  rename(calificacion = `Calif gpo2`) |>
+  mutate(grupo = "gpo2")
+
+combined_groups_tbl <- bind_rows(gpo1_tbl, gpo2_tbl)
+
+# Generamos la tabla de búsqueda
+group_lookup_tbl <- tibble(
+  code = c(
+    "gpo1",
+    "gpo2"
+  ),
+  label = c(
+    "Calificaciones del grupo 1",
+    "Calificaciones del grupo 2"
+  )
+)
+
+combined_groups_tbl <- combined_groups_tbl |>
+  convert_codes_to_factor(
+    code_col = grupo,
+    lookup_tbl = group_lookup_tbl,
+    lookup_code_col = code,
+    lookup_label_col = label,
+    new_factor_col_name = grupo_factor
+  )
+
+# Generamos las gráficas QQ.
+combined_groups_qq_plot <- combined_groups_tbl |>
+  ggplot(aes(sample = calificacion)) +
+  facet_wrap(~grupo_factor, nrow = 2, scales = "free") +
+  geom_qq(
+    color = c_pal("C blue"),
+    size = 0.3
+  ) +
+  geom_qq_line(
+    color = c_pal("C magenta"),
+    linewidth = 0.5
+  ) +
+  labs(
+    title = "Gráficos QQ",
+    x = "Cuantiles teóricos",
+    y = "Cuantiles  muestrales"
+  ) +
+  theme_krul()
+
+# Generamos los histogramas.
+combined_groups_histogram <- combined_groups_tbl |>
+  ggplot(aes(x = calificacion)) +
+  facet_wrap(~grupo_factor, nrow = 2, scales = "free") +
+  geom_histogram(
+    bins = 20,
+    fill = c_pal("C blue"),
+    color = "black",
+    alpha = 0.7
+  ) +
+  labs(
+    title = "Histogramas",
+    x = "Valores muestrales",
+    y = "Frecuencia absoluta"
+  ) +
+  theme_krul()
+
+# Combinamos las gráficas
+combined_groups_plot <- (combined_groups_qq_plot + combined_groups_histogram) +
+  plot_layout(ncol = 2) +
+  plot_annotation(
+    title = "Histogramas y gráficos QQ de los grupos",
+    theme = theme(plot.title = element_text(size = 24, face = "bold"))
+  )
+
+# Mostramos la gráfica combinada
+combined_groups_plot
+```
+
+Aplicamos ahora las pruebas de normalidad a estos grupos:
+
+```{r}
+#| message: false
+#| warning: false
+#| tbl-cap: "Tabla de valores $p$ de las pruebas de normalidad aplicadas a los grupos 1 y 2."
+#| label: tbl-comparative-normality
+#| tbl-pos: H
+
+# Generamos la tabla de resultados de las pruebas de normalidad
+# tanto para la muestra original como para la transformada
+comparative_normality_results_tbl <- list(
+  compute_normality_pvalues(
+    data = gpo1_tbl,
+    value_col = calificacion,
+    sample_name = "Grupo 1"
+  ),
+  compute_normality_pvalues(
+    data = gpo2_tbl,
+    value_col = calificacion,
+    sample_name = "Grupo 2"
+  )
+) |>
+  reduce(full_join, by = "Prueba")
+
+# Formateamos y mostramos la tabla redondeando a 4 decimales
+kable(
+  comparative_normality_results_tbl,
+  format = "latex",
+  booktabs = TRUE,
+  digits = 4,
+  align = c("l", rep("c", ncol(comparative_normality_results_tbl) - 1))
+) |>
+  kable_styling(latex_options = "hold_position")
+```
